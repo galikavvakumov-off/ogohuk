@@ -72,7 +72,8 @@ async function api(path, {method='GET', body, token}={}) {
     error.status = response.status;
     throw error;
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204 || path === '/auth/v1/recover') return null;
+  return response.json();
 }
 
 function keepSession(value) {
@@ -191,6 +192,7 @@ function sync(choice) {
 }
 
 async function authenticate(form, mode) {
+  if (mode === 'recover') return requestRecovery(form);
   if (switching) return;
   if (!storageOK) { status('Скачайте копию изменений перед сменой аккаунта.'); return; }
   const data = new FormData(form);
@@ -213,6 +215,61 @@ async function authenticate(form, mode) {
     switching = false;
     if (session) scheduleSync(0);
   }
+}
+
+let recoveryToken = '';
+
+function readRecoveryLink() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (params.get('type') === 'recovery' && params.has('access_token')) {
+    recoveryToken = params.get('access_token');
+  } else if (!params.has('error_code')) {
+    return;
+  }
+  history.replaceState(null,'',location.pathname + location.search + '#cloud');
+  if (!recoveryToken) status('Ссылка недействительна или истекла. Запросите новое письмо.');
+}
+
+async function requestRecovery(form) {
+  if (switching || !form.elements.email.reportValidity()) return;
+  const nextKey = form.elements.key.value.trim();
+  if (!publicCredential(nextKey)) {status('Введите публичный ключ Supabase.');return;}
+  switching = true;
+  try {
+    key = nextKey;
+    localStorage.setItem(prefix+'key',key);
+    await api('/auth/v1/recover',{method:'POST',body:{email:form.elements.email.value.trim()}});
+    form.elements.password.value = '';
+    status('Если аккаунт существует, письмо отправлено. Проверьте входящие и спам.');
+  } catch (error) {
+    status(error.status === 429 ? 'Слишком много запросов. Подождите перед повторной отправкой.' :
+      'Письмо отправить не удалось. Проверьте публичный ключ и настройки Email в Supabase.');
+  } finally {switching = false;}
+}
+
+async function updateRecoveredPassword(form) {
+  if (switching || !recoveryToken) return;
+  const nextKey = form.elements.key.value.trim();
+  if (!publicCredential(nextKey)) {status('Введите публичный ключ Supabase.');return;}
+  const password = form.elements.password.value;
+  if (password !== form.elements.confirmPassword.value) {status('Пароли не совпадают.');return;}
+  switching = true;
+  try {
+    key = nextKey;
+    localStorage.setItem(prefix+'key',key);
+    await api('/auth/v1/user',{method:'PUT',token:recoveryToken,body:{password}});
+    recoveryToken = '';
+    status('Пароль обновлён. Войдите с новым паролем.');
+    render();
+  } catch (error) {
+    if ([401,403].includes(error.status)) {
+      recoveryToken = '';
+      status('Ссылка истекла или ключ не подходит. Запросите новое письмо.');
+      render();
+    } else {
+      status('Пароль обновить не удалось. Попробуйте другой пароль длиной от 8 символов.');
+    }
+  } finally {switching = false;}
 }
 
 async function signOut() {

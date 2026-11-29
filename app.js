@@ -113,7 +113,13 @@ async function importLocal() {
 function cloudPage() {
   return title('Облако','Данные мастерской на смартфоне и компьютере.') +
     `<section class="panel"><p id="syncState" role="status">${esc(statusText)}</p>
-    ${session ? `<p>${esc(session.user.email)}</p><div class="actions">
+    ${recoveryToken ? `<form onsubmit="event.preventDefault();updateRecoveredPassword(this)">
+    <div class="grid">${field('Новый пароль','password','','password','required minlength="8" autocomplete="new-password"')}
+    ${field('Повторите новый пароль','confirmPassword','','password','required minlength="8" autocomplete="new-password"')}
+    ${field('Публичный ключ Supabase','key',key,'text','required spellcheck="false" autocomplete="off"')}</div>
+    <div class="actions"><button class="primary">Сохранить новый пароль</button>
+    <button type="button" onclick="recoveryToken='';render()">Отмена</button></div></form>` :
+    session ? `<p>${esc(session.user.email)}</p><div class="actions">
     <button class="primary" onclick="sync()">Синхронизировать</button>
     <button onclick="importLocal()">Перенести локальные данные</button>
     <button onclick="signOut()">Выйти</button></div>
@@ -126,7 +132,8 @@ function cloudPage() {
     <div class="grid">${field('Электронная почта','email','','email','required autocomplete="username"')}
     ${field('Пароль','password','','password','required autocomplete="current-password" minlength="6"')}
     ${field('Публичный ключ Supabase','key',key,'text','required spellcheck="false" autocomplete="off"')}</div>
-    <div class="actions"><button class="primary" value="login">Войти</button><button value="signup">Регистрация</button></div></form>`}
+    <div class="actions"><button class="primary" value="login">Войти</button><button value="signup">Регистрация</button>
+    <button value="recover" formnovalidate>Забыли пароль?</button></div></form>`}
     <div class="actions">${localSource()?'<button onclick="downloadSnapshot(localSource(),\'guest\')">Скачать локальную копию до входа</button>':''}
     <a href="#settings">Настройки мастерской</a></div></section>`;
 }
@@ -330,6 +337,8 @@ restore = async function (input) {
 backup = () => downloadSnapshot(state,'backup');
 
 loadWorkspace();
+readRecoveryLink();
+if (location.hash === '#cloud') render();
 window.addEventListener('storage',event=>{
   if (event.key !== prefix+'session') return;
   const latest = readJSON(localStorage,prefix+'session');
