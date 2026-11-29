@@ -72,7 +72,7 @@ async function api(path, {method='GET', body, token}={}) {
     error.status = response.status;
     throw error;
   }
-  if (response.status === 204 || path === '/auth/v1/recover') return null;
+  if (response.status === 204 || path.startsWith('/auth/v1/recover?')) return null;
   return response.json();
 }
 
@@ -240,7 +240,9 @@ async function requestRecovery(form) {
   try {
     key = nextKey;
     localStorage.setItem(prefix+'key',key);
-    await api('/auth/v1/recover',{method:'POST',body:{email:form.elements.email.value.trim()}});
+    const returnUrl = new URL('./',location.href);
+    const path = '/auth/v1/recover?' + new URLSearchParams({redirect_to:returnUrl.href});
+    await api(path,{method:'POST',body:{email:form.elements.email.value.trim()}});
     form.elements.password.value = '';
     status('Если аккаунт существует, письмо отправлено. Проверьте входящие и спам.');
   } catch (error) {
