@@ -113,12 +113,12 @@ async function importLocal() {
 function cloudPage() {
   return title('Облако','Данные мастерской на смартфоне и компьютере.') +
     `<section class="panel"><p id="syncState" role="status">${esc(statusText)}</p>
-    ${recoveryToken ? `<form onsubmit="event.preventDefault();updateRecoveredPassword(this)">
+    ${recoveryToken || recoveryHash ? `<form onsubmit="event.preventDefault();updateRecoveredPassword(this)">
     <div class="grid">${field('Новый пароль','password','','password','required minlength="8" autocomplete="new-password"')}
     ${field('Повторите новый пароль','confirmPassword','','password','required minlength="8" autocomplete="new-password"')}
     ${field('Публичный ключ Supabase','key',key,'text','required spellcheck="false" autocomplete="off"')}</div>
     <div class="actions"><button class="primary">Сохранить новый пароль</button>
-    <button type="button" onclick="recoveryToken='';render()">Отмена</button></div></form>` :
+    <button type="button" onclick="recoveryToken='';recoveryHash='';render()">Отмена</button></div></form>` :
     session ? `<p>${esc(session.user.email)}</p><div class="actions">
     <button class="primary" onclick="sync()">Синхронизировать</button>
     <button onclick="importLocal()">Перенести локальные данные</button>

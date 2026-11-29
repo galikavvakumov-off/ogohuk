@@ -218,16 +218,18 @@ async function authenticate(form, mode) {
 }
 
 let recoveryToken = '';
+let recoveryHash = '';
 
 function readRecoveryLink() {
   const params = new URLSearchParams(location.hash.slice(1));
-  if (params.get('type') === 'recovery' && params.has('access_token')) {
-    recoveryToken = params.get('access_token');
+  if (params.get('type') === 'recovery' && (params.has('access_token') || params.has('token_hash'))) {
+    recoveryToken = params.get('access_token') || '';
+    recoveryHash = params.get('token_hash') || '';
   } else if (!params.has('error_code')) {
     return;
   }
   history.replaceState(null,'',location.pathname + location.search + '#cloud');
-  if (!recoveryToken) status('Ссылка недействительна или истекла. Запросите новое письмо.');
+  if (!recoveryToken && !recoveryHash) status('Ссылка недействительна или истекла. Запросите новое письмо.');
 }
 
 async function requestRecovery(form) {
@@ -248,7 +250,7 @@ async function requestRecovery(form) {
 }
 
 async function updateRecoveredPassword(form) {
-  if (switching || !recoveryToken) return;
+  if (switching || (!recoveryToken && !recoveryHash)) return;
   const nextKey = form.elements.key.value.trim();
   if (!publicCredential(nextKey)) {status('Введите публичный ключ Supabase.');return;}
   const password = form.elements.password.value;
@@ -257,13 +259,19 @@ async function updateRecoveredPassword(form) {
   try {
     key = nextKey;
     localStorage.setItem(prefix+'key',key);
+    if (recoveryHash) {
+      const verified = await api('/auth/v1/verify',{method:'POST',body:{type:'recovery',token_hash:recoveryHash}});
+      recoveryToken = verified.access_token;
+      recoveryHash = '';
+    }
     await api('/auth/v1/user',{method:'PUT',token:recoveryToken,body:{password}});
     recoveryToken = '';
     status('Пароль обновлён. Войдите с новым паролем.');
     render();
   } catch (error) {
-    if ([401,403].includes(error.status)) {
+    if ([401,403].includes(error.status) || (recoveryHash && error.status === 400)) {
       recoveryToken = '';
+      recoveryHash = '';
       status('Ссылка истекла или ключ не подходит. Запросите новое письмо.');
       render();
     } else {
