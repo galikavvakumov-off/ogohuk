@@ -1,0 +1,19 @@
+.cloud-status{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.cloud-status .save{margin:0;text-align:right}
+.cloud-status a,#app .actions a,#app .titlebar>a{color:inherit;text-underline-offset:.2em}
+#install{padding:.45rem .65rem}
+#resolveSync[hidden],#install[hidden]{display:none}
+.expense-list{margin-top:1rem}
+.archive-links{margin-bottom:1rem}
+aside{overflow-y:auto}
+aside .asidefoot{position:static;margin-top:1.5rem}
+.twocol>*{min-width:0}
+.stat strong{overflow-wrap:anywhere}
+@media (max-width:700px){
+  header{height:auto;min-height:3.25rem;gap:.5rem;padding:.45rem 0}
+  header>div:first-child{flex-shrink:0}
+  .cloud-status{gap:.35rem}
+  .cloud-status .save{max-width:12rem}
+  #app input,#app select,#app textarea,dialog input,dialog select,dialog textarea{font-size:16px}
+  .tablewrap{max-width:100%}
+}
